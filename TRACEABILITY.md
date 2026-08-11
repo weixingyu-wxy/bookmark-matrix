@@ -4,7 +4,7 @@
 master index mapping every released version to its source code state, build
 artifact, and distribution channels.
 
-Last updated: 2026-08-06
+Last updated: 2026-08-11
 Maintained by: Xingyu Wei (single-author)
 
 ---
@@ -136,6 +136,136 @@ ambiguous and every artifact is independently verifiable:
    - GitHub Release asset (public distribution)
 4. **Every version's code can be checked out** via `git checkout v<Version>`.
 5. **No orphan changes**: every local commit is either pushed or removed before the next release.
+
+---
+
+## Hotfix process (v1.4.1+)
+
+When a tagged release has a bug that must be fixed in users' installed
+extensions quickly, follow this discipline. **A hotfix is not a rewrite —
+it is the smallest possible change that resolves a specific blocker.**
+
+### When to hotfix (vs. defer to next minor)
+
+| Severity | Example | Action |
+|----------|---------|--------|
+| **Critical** | Edge Partner Center rejects v1.4.0 with required changes | **hotfix v1.4.1** |
+| **Critical** | Security/CSP/permission violation surfaced in review | **hotfix v1.4.1** |
+| **Critical** | Extension crashes on startup, blocks all users | **hotfix v1.4.1** |
+| **High** | Data loss or silent corruption reported by users | **hotfix v1.4.1** |
+| **Medium** | Feature works but a UX bug reported by multiple users | defer to v1.5.0 |
+| **Low** | Typo, cosmetic, single-user-only report | defer to v1.5.0+ |
+
+### Hotfix rules (MUST follow)
+
+1. **Minimal diff**. Hotfix commit only contains the fix. No refactors, no
+   "while I'm in here" cleanups, no new features. This makes the diff
+   auditable and reduces risk of new regressions.
+2. **NEVER amend a tagged commit.** `git tag v1.4.0` is a fixed historical
+   marker. The hotfix gets a new commit and a new tag `v1.4.1`.
+3. **NEVER delete v1.4.0.** Old release stays on GitHub so users who
+   already installed v1.4.0 can still download it (e.g. for offline install
+   or downgrade testing).
+4. **Tests must pass before tagging.** Run `node --test tools/test_*.js`
+   and confirm all green. The hotfix test count is **at least** v1.4.0's
+   count; ideally +1 new regression test for the bug being fixed.
+5. **Version bump in manifest** (`src/manifest.json` `version` field) **AND**
+   in `package.json` if present. Edge validates the manifest version
+   matches the ZIP name, so both must agree.
+6. **CHANGELOG.md gets a new entry** under a new "## [1.4.1] - YYYY-MM-DD"
+   section, with a clear "Hotfix" tag and a reference to the original bug
+   (Edge review note, GitHub issue, user report, etc.).
+7. **TRACEABILITY.md gets a new section** documenting v1.4.1 the same way
+   v1.4.0 is documented: commit SHA → tag → release → ZIP → SHA256.
+
+### Hotfix workflow (6 steps)
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│  1. Reproduce & document                                            │
+│     - Capture the Edge review note (or user report) verbatim        │
+│     - Create a failing test that reproduces the bug                 │
+│     - Add it to tools/test_<module>.js                              │
+│     ↓                                                                │
+│  2. Fix the bug (minimal change)                                    │
+│     - Write the smallest fix that makes the new test pass           │
+│     - Do NOT refactor unrelated code                                │
+│     ↓ (CI: node --test tools/test_*.js → all pass, count ≥ v1.4.0)  │
+│  3. Bump version in src/manifest.json (+package.json if any)        │
+│     ↓                                                                │
+│  4. Update CHANGELOG.md + add hotfix section                        │
+│     ↓ (one commit: "v1.4.1: <one-line fix description>")            │
+│  5. git tag -a v1.4.1 <commit-sha> -m "Hotfix: <what & why>"        │
+│     ↓ (git push origin v1.4.1)                                      │
+│  6. .\release.ps1 -Version "1.4.1"                                  │
+│     - builds new ZIP, computes SHA256                               │
+│     - gh release create v1.4.1 --notes-file releases/v1.4.1-notes.md│
+│     - updates TRACEABILITY.md (new section, v1.4.1 row)              │
+│     - commit "v1.4.1: traceability index updated"                   │
+│     ↓                                                                │
+│  7. Edge Partner Center                                              │
+│     - Go to extension listing, click "Update"                       │
+│     - Upload new ZIP                                                │
+│     - In "What's new" field, summarize the hotfix in 1-2 sentences  │
+│     - Click "Submit" (user does this manually, see project rule)    │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+### Edge Partner Center-specific hotfix notes
+
+- **Update vs. New submission**: For an existing listing, use the "Update"
+  action — this skips the full review queue and uses the fast-track
+  certification path. Available in Partner Center under
+  "Extension overview" → "Update" button.
+- **"What's new" field is mandatory** for updates. Without it, the
+  submission fails validation. Keep it factual: "Fixed X. See CHANGELOG."
+- **Version must increase** semver-wise. v1.4.0 → v1.4.1 = patch bump
+  (bug fix). v1.4.0 → v1.5.0 = minor bump (new feature, even if it's
+  small). v1.4.0 → v2.0.0 = major bump (breaking change).
+- **Store description, screenshots, etc. can stay unchanged** in a hotfix.
+  Only change what the bug requires.
+- **Cert notes field** may need an updated entry explaining the fix. If
+  Edge asked for a specific change, quote the original review note and
+  describe exactly what was changed.
+
+### Quick recovery if a hotfix is bad
+
+If v1.4.1 itself has a bug discovered after release:
+
+1. **Do NOT delete v1.4.1 from GitHub or amend its tag.** It stays.
+2. Release v1.4.2 with the additional fix following the same hotfix flow.
+3. In Partner Center, submit v1.4.2 as another update.
+
+If a hotfix needs to be **withdrawn** (e.g. causes data loss in production):
+
+1. In Partner Center, use "Unpublish" to take v1.4.1 off the store.
+   v1.4.0 (the last known-good version) becomes the active listing.
+2. Fix the bug → release v1.4.2 → resubmit.
+3. Document the withdrawal in CHANGELOG.md so users understand why
+   v1.4.1 was skipped.
+
+### Hotfix record template (for v1.4.1+ sections in TRACEABILITY.md)
+
+When v1.4.1 actually happens, fill in this block:
+
+```
+### v1.4.1 — YYYY-MM-DD (Hotfix)
+
+| Field | Value |
+|-------|-------|
+| **Trigger** | <quote of Edge review note or user report> |
+| **Git commit** | <sha> |
+| **Git tag** | v1.4.1 (annotated) |
+| **GitHub release** | https://github.com/weixingyu-wxy/bookmark-matrix/releases/tag/v1.4.1 |
+| **Source ZIP** | edge-bookmark-matrix-v1.4.1-src.zip |
+| **ZIP SHA256** | (see file: releases/v1.4.1.sha256) |
+| **Tests** | N/N passing (was M/M in v1.4.0) |
+| **Diff vs v1.4.0** | <one-line description of the change> |
+| **Status** | <In Review / In Store / Withdrawn> |
+
+**Commits since v1.4.0:**
+<git log --oneline v1.4.0..v1.4.1>
+```
 
 ---
 
