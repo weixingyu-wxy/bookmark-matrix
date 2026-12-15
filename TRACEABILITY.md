@@ -4,7 +4,7 @@
 master index mapping every released version to its source code state, build
 artifact, and distribution channels.
 
-Last updated: 2026-08-11
+Last updated: 2026-12-15
 Maintained by: Xingyu Wei (single-author)
 
 ---
@@ -14,17 +14,51 @@ Maintained by: Xingyu Wei (single-author)
 | Want to... | Command |
 |------------|---------|
 | Get the latest stable source | `git clone git@github.com:weixingyu-wxy/bookmark-matrix.git` |
-| Get a specific version's source | `git clone … && git checkout v1.4.0` |
-| See what changed between versions | `git log --oneline v1.3.0..v1.4.0` |
+| Get a specific version's source | `git clone … && git checkout v1.4.1` |
+| See what changed between versions | `git log --oneline v1.4.0..v1.4.1` |
 | Download a specific version's ZIP | Go to https://github.com/weixingyu-wxy/bookmark-matrix/releases/tag/v1.4.0 |
 | Verify a ZIP hasn't been tampered with | `Get-FileHash <zip> -Algorithm SHA256` and compare to table below |
-| Roll back to an older version | `git checkout v1.3.0` (then re-load `src/` in `edge://extensions/`) |
+| Roll back to an older version | `git checkout v1.4.0` (then re-load `src/` in `edge://extensions/`) |
 
 ---
 
 ## Version index
 
-### v1.4.0 — 2026-08-05 (Latest stable)
+### v1.4.1 — 2026-12-15 (Latest — hotfix)
+
+| Field | Value |
+|-------|-------|
+| **Trigger** | 用户反馈「分类不准确」；真实场景 28 例审计 17 例误判 |
+| **Git commit** | `183ee89` |
+| **Git tag** | `v1.4.1` (annotated — pending, created at 183ee89) |
+| **GitHub release** | pending (needs `gh auth login`) |
+| **Source ZIP** | `edge-bookmark-matrix-v1.4.1-src.zip` |
+| **ZIP path** | `D:\AI_Agents\deliverables\edge-bookmark-matrix-v1.4.1-src.zip` |
+| **ZIP size** | 71,167 bytes |
+| **ZIP SHA256** | `5c6592af0e562c69dde6f3f3d4666d1f6f0d25e51429d548e64014c21b1d55e7` |
+| **Tests** | 245/245 passing (+17 classifier regression) |
+| **Status** | Prepared — tag + GitHub release pending |
+
+**Root causes fixed:**
+
+- Latin keywords matched without word boundaries → `ui`⊂build, `ide`⊂video,
+  `mod`⊂model, `paper`⊂newspaper, `book`⊂booking
+- Root-domain match overrode host-exact → `music.youtube.com` judged as video
+- Domain+path entries were dead data (`amazon.com/kindle`, `openai.com/research`, `bing.com/maps`)
+- Portal roots (`163.com`/`qq.com`/`126.com`/`live.com`/`naver.com`) in mail table
+- ccTLD root heuristic broken for `www.gov.cn`
+
+**Fix**: multi-signal scoring engine in `src/classifier.js` (see CHANGELOG [1.4.1]).
+
+**Commits since v1.4.0:**
+
+```
+183ee89  v1.4.1: fix classifier accuracy (word boundaries + multi-signal scoring)
+```
+
+---
+
+### v1.4.0 — 2026-08-05 (previous)
 
 | Field | Value |
 |-------|-------|
@@ -244,12 +278,13 @@ If a hotfix needs to be **withdrawn** (e.g. causes data loss in production):
 3. Document the withdrawal in CHANGELOG.md so users understand why
    v1.4.1 was skipped.
 
-### Hotfix record template (for v1.4.1+ sections in TRACEABILITY.md)
+### Hotfix record template (for the next hotfix — v1.4.2+)
 
-When v1.4.1 actually happens, fill in this block:
+`v1.4.1` used this template already (see the v1.4.1 section above). For the
+next hotfix, fill in this block:
 
 ```
-### v1.4.1 — YYYY-MM-DD (Hotfix)
+### v1.4.2 — YYYY-MM-DD (Hotfix)
 
 | Field | Value |
 |-------|-------|
