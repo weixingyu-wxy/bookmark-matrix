@@ -152,7 +152,7 @@ Productivity (生产力)
 5. Privacy Policy URL (隐私政策 URL)
 ========================
 
-https://weixingyu-wxy.github.io/bookmark-matrix/privacy.html
+https://github.com/weixingyu-wxy/bookmark-matrix/blob/main/docs/privacy.md
 
 
 ========================
@@ -302,6 +302,6 @@ v1.4.0 全新升级
 
 【链接】
 - 主页: https://github.com/weixingyu-wxy/bookmark-matrix
-- 隐私政策: https://weixingyu-wxy.github.io/bookmark-matrix/privacy.html
+- 隐私政策: https://github.com/weixingyu-wxy/bookmark-matrix/blob/main/docs/privacy.md
 - Issues: https://github.com/weixingyu-wxy/bookmark-matrix/issues
 ================================================================

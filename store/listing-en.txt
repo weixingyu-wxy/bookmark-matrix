@@ -136,7 +136,7 @@ Productivity
 5. Privacy Policy URL
 ========================
 
-https://weixingyu-wxy.github.io/bookmark-matrix/privacy.html
+https://github.com/weixingyu-wxy/bookmark-matrix/blob/main/docs/privacy.md
 
 
 ========================

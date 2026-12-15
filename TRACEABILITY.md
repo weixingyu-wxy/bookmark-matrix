@@ -37,7 +37,11 @@ Maintained by: Xingyu Wei (single-author)
 | **ZIP size** | 71,167 bytes |
 | **ZIP SHA256** | `5c6592af0e562c69dde6f3f3d4666d1f6f0d25e51429d548e64014c21b1d55e7` |
 | **Tests** | 245/245 passing (+17 classifier regression) |
-| **Status** | Prepared — tag + GitHub release pending |
+| **Status** | Submitted to Edge Partner Center — **In review** (submitted 2026-12-15; package v1.4.1 verified Complete; Live remains 1.3.0) |
+| **Edge Add-ons Product ID** | `83a53564-6b44-45b4-b53b-73c238e00519` |
+| **Store ID** | `0RDCKFVBH1GM` |
+| **CRX ID** | `ghbipolancdilbhcmcnlebafjpjhapam` |
+| **Privacy policy URL** | `https://github.com/weixingyu-wxy/bookmark-matrix/blob/main/docs/privacy.md` (changed from unreachable `weixingyu-wxy.github.io/...` — GitHub Pages not enabled) |
 
 **Root causes fixed:**
 
@@ -71,9 +75,9 @@ Maintained by: Xingyu Wei (single-author)
 | **ZIP SHA256** | _(see file: `releases/v1.4.0.sha256`)_ |
 | **Tests** | 228/228 passing (73 classifier + 23 io/meta + 25 stats + 55 health/board/notify + 35 themes/favicon + 17 quickswitcher) |
 | **Edge Add-ons Product ID** | `83a53564-6b44-45b4-b53b-73c238e00519` |
-| **Store ID** | `QRDCKPV8M1GM` |
-| **CRX ID** | `ghbjpolancdlihhcmcnlebaflpjhapm` |
-| **Status** | Submitted to Edge Partner Center (In review) |
+| **Store ID** | `0RDCKFVBH1GM` |
+| **CRX ID** | `ghbipolancdilbhcmcnlebafjpjhapam` |
+| **Status** | Never published — left **In draft** in Partner Center, superseded by v1.4.1 (2026-12-15) |
 
 **Key changes since v1.3.0:**
 
