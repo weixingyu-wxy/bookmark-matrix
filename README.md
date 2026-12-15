@@ -1,12 +1,12 @@
-# Bookmark Matrix — 书签矩阵 v1.4.1
+# Bookmark Matrix — 书签矩阵 v1.4.2
 
 > 把 Edge 收藏夹自动整理成扁平现代化的分类矩阵，离线运行，秒级检索。
 
 ![Author](https://img.shields.io/badge/Author-Xingyu%20Wei-blue)
-![Version](https://img.shields.io/badge/Version-1.4.1-green)
+![Version](https://img.shields.io/badge/Version-1.4.2-green)
 ![Offline](https://img.shields.io/badge/Offline-100%25-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-orange)
-![Tests](https://img.shields.io/badge/Tests-245%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-270%20passed-brightgreen)
 
 ## ✨ 核心特性
 
@@ -15,6 +15,16 @@
 - 🎨 **扁平现代化 UI** — 暗色/亮色双主题，卡片矩阵，悬浮动效
 - ⚡ **秒级检索** — 输入即过滤，关键词高亮
 - ⌨️ **Quick Switcher** (v1.4.0 新增) — `Ctrl+Shift+B` 任意位置秒开搜任何书签
+
+## 🆕 v1.4.2 (试用问题修复)
+
+| 修复 | 描述 | 文件 |
+|------|------|------|
+| 🔔 **定期回顾通知** | 修复 `sample.map(b, i => …)` 的 `ReferenceError: b is not defined`（此前提醒永远发不出）；窗外触发改为重排进窗口；"还有 N 个" 统计恢复 | `src/notify.js` |
+| ⌨️ **Quick Switcher** | 收藏书签不再命中任意非空查询（★ 仅在已有匹配分时加分） | `src/quickswitcher.js` |
+| 🖼 **favicon CSP 合规** | 去掉内联 `onload`/`onerror`，改 document 捕获阶段事件委托，恢复 host favicon → 首字母回退链 | `src/favicon.js` |
+| 🗂 **安装即缓存** | `onInstalled` 预热 `review_cache`，避免首次提醒无数据 | `src/background.js` |
+| 🧪 **测试 245 → 270** | +16 notify、+7 favicon、+2 quickswitcher 回归测试 | `tools/test_*.js` |
 
 ## 🆕 v1.4.1 (分类准确度修复)
 
@@ -50,8 +60,8 @@
 
 ```
 edge-bookmark-matrix/
-├── src/                          # Edge 扩展 (manifest v3, v1.4.1)
-│   ├── manifest.json             v1.4.1
+├── src/                          # Edge 扩展 (manifest v3, v1.4.2)
+│   ├── manifest.json             v1.4.2
 │   ├── popup.html/css/js         弹窗 (800x600)
 │   ├── newtab.html/css/js        全屏矩阵页
 │   ├── quickswitcher.html/css/js Quick Switcher (Ctrl+Shift+B)
@@ -147,7 +157,7 @@ edge-bookmark-matrix/
 1. `edge://extensions/` → 开启开发人员模式
 2. 拖入 `src/` 文件夹
 3. 工具栏点击 **▦** 图标
-4. 升级到 v1.4.1: 重新加载即可，配置自动保留
+4. 升级到 v1.4.2: 重新加载即可，配置自动保留
 5. 按 `Ctrl+Shift+B` 体验 Quick Switcher
 
 ### 方式 B：PWA 独立部署

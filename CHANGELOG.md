@@ -3,6 +3,21 @@
 All notable changes to Bookmark Matrix are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.2] - 2026-12-15
+
+### Fixed — v1.4.1 试用发现的问题
+
+- **定期回顾通知从未发出** (`src/notify.js`) — `sample.map(b, i => ...)` 少了括号，被解析成 `sample.map(b, 箭头函数)`，`b` 未定义，运行时抛 `ReferenceError: b is not defined`，启用提醒后每次 alarm 都失败。已改为 `sample.map((b, i) => ...)`，`notify()` 改为 `await chrome.notifications.create(...)`。
+- **Quick Switcher 被收藏书签污染** (`src/quickswitcher.js`) — `if (meta.starred) score += 5` 无条件加分，任意已收藏书签都会命中任意非空查询（即使完全无关），空状态永不出现。改为仅在已有匹配分时加分：`if (score > 0 && meta.starred) score += 5`。
+- **favicon 内联事件违反 MV3 CSP** (`src/favicon.js`) — `renderFaviconHtml` 的 `<img>` 带内联 `onload`/`onerror`，被扩展页 `script-src 'self'` 拦截：每张卡片渲染都产生 CSP console error，且 host favicon → 首字母回退链永不执行。改为在 document 捕获阶段委托 `load`/`error` 事件 + `handleFaviconError()` 回退函数；`renderFaviconHtml` 不再输出任何内联事件属性。
+- **提醒窗口外触发被永久丢弃** (`src/notify.js`) — alarm 按创建时刻固定周期触发，落在 9–13 点窗外时直接 `return`，之后再也不会提醒。现在窗外触发时会用 `nextWindowTime` / `rescheduleIntoWindow` 把下一次触发挪进窗口。
+- **"还有 N 个" 统计永不出现** (`src/notify.js`) — alarm 路径先用 `maxNotifications` 截断再传给 `notify()`，导致 `total` 永远 ≤ 3。现在传全量并由 `notify(list, limit)` 截断展示、按实际 total 计算剩余数。
+- **安装后提醒可能无数据** (`src/background.js`) — `onInstalled` 只排程不缓存书签，若用户未打开 popup/newtab 也没有新增书签，`review_cache` 为空导致提醒空转。现在安装时即调用 `cacheForReview()`。
+
+### Changed
+- `src/manifest.json` 版本 1.4.1 → 1.4.2
+- Total tests: 245 → 270（+16 notify 回归、+7 favicon CSP/回退、+2 quickswitcher 收藏污染）
+
 ## [1.4.1] - 2026-12-15
 
 ### Fixed — 分类准确度

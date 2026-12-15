@@ -115,8 +115,40 @@ const html = Favicon.renderFaviconHtml('https://github.com/', 'GitHub', { size: 
 assert('html has favicon-wrap', html.includes('class="favicon-wrap"'));
 assert('html has img', html.includes('<img class="favicon"'));
 assert('html has letter data', html.includes('data-letter="G"'));
-assert('html has onerror handler', html.includes('onerror='));
+assert('html has NO inline onerror (MV3 CSP)', !html.includes('onerror='));
+assert('html has NO inline onload (MV3 CSP)', !html.includes('onload='));
+assert('html has data-fallback', html.includes('data-fallback="https://github.com/favicon.ico"'));
 assert('html has size', html.includes('width:20px'));
+
+// handleFaviconError: 回退链 (host favicon -> 首字母)
+function makeFavImg() {
+  const classes = new Set();
+  return {
+    style: { display: '' },
+    src: 'chrome-extension://test-id/_favicon/?pageUrl=x&size=32',
+    dataset: { fallback: 'https://a.com/favicon.ico' },
+    className: 'favicon',
+    classList: {
+      contains: (c) => c === 'favicon',
+      add: (c) => classes.add(c),
+      has: (c) => classes.has(c),
+    },
+    parentNode: { classList: { add: (c) => classes.add(c) } },
+    _classes: classes,
+  };
+}
+const img1 = makeFavImg();
+Favicon.handleFaviconError(img1);
+assert('first failure switches to host favicon', img1.src === 'https://a.com/favicon.ico' && img1.style.display !== 'none');
+assert('first failure keeps img visible', !img1._classes.has('letter-shown'));
+Favicon.handleFaviconError(img1);
+assert('second failure hides img', img1.style.display === 'none');
+assert('second failure shows letter', img1._classes.has('letter-shown'));
+
+const img2 = makeFavImg();
+img2.dataset.fallback = '';
+Favicon.handleFaviconError(img2);
+assert('no fallback goes straight to letter', img2.style.display === 'none' && img2._classes.has('letter-shown'));
 
 console.log(`\n===== 结果 =====\n通过: ${pass}, 失败: ${fail}\n`);
 process.exit(fail > 0 ? 1 : 0);

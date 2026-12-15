@@ -79,8 +79,8 @@
     if (score === 0 && fuzzyMatch(title, q)) score += 30;
     if (score === 0 && fuzzyMatch(domain, q)) score += 20;
 
-    // Star boost
-    if (meta.starred) score += 5;
+    // Star boost — 只在已有匹配分时加分, 否则收藏书签会命中任意非空查询
+    if (score > 0 && meta.starred) score += 5;
 
     return score;
   }

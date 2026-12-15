@@ -14,8 +14,8 @@ Maintained by: Xingyu Wei (single-author)
 | Want to... | Command |
 |------------|---------|
 | Get the latest stable source | `git clone git@github.com:weixingyu-wxy/bookmark-matrix.git` |
-| Get a specific version's source | `git clone … && git checkout v1.4.1` |
-| See what changed between versions | `git log --oneline v1.4.0..v1.4.1` |
+| Get a specific version's source | `git clone … && git checkout v1.4.2` |
+| See what changed between versions | `git log --oneline v1.4.1..v1.4.2` |
 | Download a specific version's ZIP | Go to https://github.com/weixingyu-wxy/bookmark-matrix/releases/tag/v1.4.0 |
 | Verify a ZIP hasn't been tampered with | `Get-FileHash <zip> -Algorithm SHA256` and compare to table below |
 | Roll back to an older version | `git checkout v1.4.0` (then re-load `src/` in `edge://extensions/`) |
@@ -24,7 +24,32 @@ Maintained by: Xingyu Wei (single-author)
 
 ## Version index
 
-### v1.4.1 — 2026-12-15 (Latest — hotfix)
+### v1.4.2 — 2026-12-15 (Prepared — not yet committed/published)
+
+| Field | Value |
+|-------|-------|
+| **Trigger** | v1.4.1 解压试用 + 全面测试发现 6 处问题 |
+| **Git commit** | _pending — working tree changes, not yet committed_ |
+| **Git tag** | _pending (will be `v1.4.2`)_ |
+| **GitHub release** | _pending_ |
+| **Source ZIP** | `edge-bookmark-matrix-v1.4.2-src.zip` |
+| **ZIP path** | `D:\AI_Agents\deliverables\edge-bookmark-matrix-v1.4.2-src.zip` |
+| **ZIP size** | 72,528 bytes |
+| **ZIP SHA256** | `fc4fd94821b0dc5c9e220dd70234b7b9fcc04250fcbec2a309aa6adbd80dc95d` |
+| **Tests** | 270/270 passing (73 classifier + 23 io/meta + 25 stats + 71 health/board/notify + 42 themes/favicon + 19 quickswitcher + 17 classifier regression) |
+| **Status** | Prepared locally; v1.4.1 still **In review** at Edge Partner Center (Live remains 1.3.0) |
+
+**Fixes (see CHANGELOG [1.4.2]):**
+- `notify.js`: `sample.map(b, i => …)` ReferenceError → notifications never fired
+- `quickswitcher.js`: starred bookmarks matched every non-empty query
+- `favicon.js`: inline `onload`/`onerror` violated MV3 CSP; fallback chain dead
+- `notify.js`: out-of-window alarms were dropped forever instead of rescheduled
+- `notify.js`: "还有 N 个" branch unreachable due to pre-truncation
+- `background.js`: `onInstalled` now warms `review_cache`
+
+---
+
+### v1.4.1 — 2026-12-15 (previous — hotfix)
 
 | Field | Value |
 |-------|-------|

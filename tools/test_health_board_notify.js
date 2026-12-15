@@ -215,6 +215,64 @@ async function run() {
   assert('reviewSummary has oldest', Array.isArray(summary2.oldest));
   assert('reviewSummary inactiveCount >= 2', summary2.inactiveCount >= 2);
 
+  // ===== v1.4.2 回归: notify() 不再抛 ReferenceError + 通知文案分支 =====
+  console.log('\n===== notify.js v1.4.2 回归 =====\n');
+  const created = [];
+  mockChrome.notifications.create = (id, opts) => { created.push({ id, opts }); return Promise.resolve(); };
+  const oldBm = [
+    { id: '1', title: 'old1', url: 'http://1', dateAdded: now - 100 * day },
+    { id: '2', title: 'old2', url: 'http://2', dateAdded: now - 120 * day },
+    { id: '3', title: 'old3', url: 'http://3', dateAdded: now - 140 * day },
+    { id: '4', title: 'old4', url: 'http://4', dateAdded: now - 160 * day },
+  ];
+  let notifyThrew = null;
+  try {
+    await Notify.notify(oldBm, 3);
+  } catch (e) {
+    notifyThrew = e;
+  }
+  assert('notify() does not throw', notifyThrew === null, notifyThrew && notifyThrew.message);
+  assert('notify() creates one notification', created.length === 1);
+  assert('notify() lists 3 items', created[0].opts.message.includes('1. old1') && created[0].opts.message.includes('3. old3') && !created[0].opts.message.includes('4. old4'));
+  assert('notify() reports remaining count', created[0].opts.message.includes('还有 1 个'), created[0].opts.message);
+  assert('notify() title shows total', created[0].opts.title.includes('4 个'));
+
+  // 提醒窗口判定
+  const at = (h) => new Date(2026, 0, 5, h, 30, 0);
+  assert('window: 9:30 in', Notify.isWithinNotificationWindow(at(9), 9));
+  assert('window: 13:30 in', Notify.isWithinNotificationWindow(at(13), 9));
+  assert('window: 14:30 out', !Notify.isWithinNotificationWindow(at(14), 9));
+  assert('window: 8:30 out', !Notify.isWithinNotificationWindow(at(8), 9));
+
+  // 窗外触发应重排到下一个窗口, 而不是静默丢弃
+  const night = at(22);
+  const nextTs = Notify.nextWindowTime(night, 9);
+  const nextD = new Date(nextTs);
+  assert('nextWindowTime resumes at startHour', nextD.getHours() === 9 && nextD.getMinutes() === 0, nextD.toString());
+  assert('nextWindowTime is after now', nextTs > night.getTime());
+  // 早上窗外 (如 7 点) 应落到今天 9 点
+  const early = at(7);
+  const sameDay = new Date(Notify.nextWindowTime(early, 9));
+  assert('nextWindowTime from early stays same day', sameDay.getDate() === early.getDate() && sameDay.getHours() === 9);
+
+  // onAlarm 全链路 (窗外: 重排; 窗内: 发通知并写 lastNotifiedAt)
+  delete mockChrome.alarms._handlers['bookmark-review'];
+  await Notify.setSettings({ enabled: true, intervalDays: 7, inactiveDays: 60, maxNotifications: 3, startHour: 9 });
+  await Notify.cacheForReview(oldBm);
+  // 用固定时间驱动: 直接调用 rescheduleIntoWindow 验证 alarm 参数
+  await Notify.rescheduleIntoWindow(null, at(22));
+  const reAlarm = mockChrome.alarms._handlers['bookmark-review'];
+  assert('reschedule sets "when" into window', !!reAlarm && typeof reAlarm.when === 'number' && new Date(reAlarm.when).getHours() === 9, reAlarm);
+  assert('reschedule keeps 7-day period', !!reAlarm && reAlarm.periodInMinutes === 7 * 24 * 60, reAlarm);
+  // 窗内 onAlarm: 只要当前小时落在窗口 (测试在任意时间跑则临时把 startHour 设成当前小时)
+  const curHour = new Date().getHours();
+  await Notify.setSettings({ startHour: curHour });
+  created.length = 0;
+  await Notify.onAlarm('bookmark-review');
+  const after = await Notify.getSettings();
+  assert('onAlarm within window sends notification', created.length === 1, created);
+  assert('onAlarm within window updates lastNotifiedAt', !!after.lastNotifiedAt);
+
   console.log(`\n===== 结果 =====\n通过: ${pass}, 失败: ${fail}\n`);
   process.exit(fail > 0 ? 1 : 0);
 }

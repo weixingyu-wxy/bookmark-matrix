@@ -126,6 +126,19 @@ test('scoreBookmark: no match returns 0', () => {
   assert.strictEqual(scoreBookmark({ title: '', url: '' }, 'anything'), 0);
 });
 
+test('scoreBookmark: starred bookmark does not match unrelated query', () => {
+  const starred = { title: 'Hello', url: 'https://x.com', meta: { starred: true } };
+  assert.strictEqual(scoreBookmark(starred, 'zzzz_never_match_qq'), 0);
+  assert.strictEqual(search('zzzz_never_match_qq', [starred]).length, 0);
+});
+
+test('scoreBookmark: starred still ranks above identical unstarred match', () => {
+  const base = { title: 'GitHub', url: 'https://github.com' };
+  const starred = scoreBookmark({ ...base, meta: { starred: true } }, 'github');
+  const plain = scoreBookmark({ ...base, meta: {} }, 'github');
+  assert.ok(starred > plain);
+});
+
 test('scoreBookmark: empty query returns 0', () => {
   assert.strictEqual(scoreBookmark({ title: 'A', url: 'https://a.com' }, ''), 0);
 });

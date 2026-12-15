@@ -27,6 +27,16 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (self.BookmarkNotify) {
     await self.BookmarkNotify.schedule();
   }
+  // 安装后立即缓存书签, 避免用户没打开过 popup/newtab 时 review_cache 为空导致提醒空转
+  try {
+    const tree = await chrome.bookmarks.getTree();
+    const flat = flattenBookmarks(tree);
+    if (self.BookmarkNotify) {
+      await self.BookmarkNotify.cacheForReview(flat);
+    }
+  } catch (e) {
+    console.warn('[Bookmark Matrix] cacheForReview failed', e);
+  }
 });
 
 // ===== 启动 =====

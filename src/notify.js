@@ -34,11 +34,43 @@
     const s = await getSettings();
     await chrome.alarms.clear('bookmark-review');
     if (s.enabled) {
-      chrome.alarms.create('bookmark-review', {
-        delayInMinutes: s.intervalDays * 24 * 60,
-        periodInMinutes: s.intervalDays * 24 * 60,
+      await chrome.alarms.create('bookmark-review', {
+        delayInMinutes: Math.max(1, s.intervalDays) * 24 * 60,
+        periodInMinutes: Math.max(1, s.intervalDays) * 24 * 60,
       });
     }
+  }
+
+  // 提醒窗口: [startHour, startHour + 4] 小时 (含端点小时, 避免凌晨打扰)
+  function isWithinNotificationWindow(date, startHour) {
+    const hour = date.getHours();
+    const start = Number(startHour);
+    if (!Number.isFinite(start)) return true;
+    return hour >= start && hour <= start + 4;
+  }
+
+  // 下一个窗口开始的时刻 (今天窗口未到→今天; 已过→明天)
+  function nextWindowTime(date, startHour) {
+    const start = Number.isFinite(Number(startHour)) ? Number(startHour) : 9;
+    const d = new Date(date.getTime());
+    d.setMinutes(0, 0, 0);
+    if (date.getHours() < start) {
+      d.setHours(start, 0, 0, 0);
+      return d.getTime();
+    }
+    d.setDate(d.getDate() + 1);
+    d.setHours(start, 0, 0, 0);
+    return d.getTime();
+  }
+
+  // 触发落在窗外时, 把下一次触发挪进窗口, 避免周期固定在同一时刻永远错过
+  async function rescheduleIntoWindow(settings, now) {
+    if (!chrome.alarms) return;
+    const s = settings || await getSettings();
+    const when = nextWindowTime(now || new Date(), s.startHour);
+    const period = Math.max(1, s.intervalDays) * 24 * 60;
+    await chrome.alarms.clear('bookmark-review');
+    await chrome.alarms.create('bookmark-review', { when, periodInMinutes: period });
   }
 
   // 计算"沉睡"书签
@@ -72,19 +104,21 @@
   }
 
   // 触发通知
-  async function notify(inactive) {
+  // inactive 传全量; limit 控制本次最多列出几条 (默认 3)
+  async function notify(inactive, limit) {
     if (!chrome.notifications) return;
-    if (inactive.length === 0) return;
-    const sample = inactive.slice(0, 3);
-    const list = sample.map(b, i => `${i + 1}. ${b.title || b.url}`).join('\n');
+    if (!Array.isArray(inactive) || inactive.length === 0) return;
+    const max = Math.max(1, Number(limit) || 3);
+    const sample = inactive.slice(0, max);
+    const list = sample.map((b, i) => `${i + 1}. ${b.title || b.url}`).join('\n');
     const total = inactive.length;
 
     try {
-      chrome.notifications.create('bookmark-review-' + Date.now(), {
+      await chrome.notifications.create('bookmark-review-' + Date.now(), {
         type: 'basic',
         iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-        title: total > 3 ? `${total} 个沉睡书签等待回顾` : '回顾一下旧书签',
-        message: list + (total > 3 ? `\n…还有 ${total - 3} 个` : ''),
+        title: total > max ? `${total} 个沉睡书签等待回顾` : '回顾一下旧书签',
+        message: list + (total > max ? `\n…还有 ${total - max} 个` : ''),
         priority: 0,
       });
     } catch (e) {
@@ -97,17 +131,21 @@
     if (alarmName !== 'bookmark-review') return;
     const s = await getSettings();
     if (!s.enabled) return;
-    // 检查时段 (避免凌晨)
-    const hour = new Date().getHours();
-    if (hour < s.startHour || hour > s.startHour + 4) return;
+    // 检查时段 (避免凌晨); 落在窗外则把下一次触发挪进窗口
+    const now = new Date();
+    if (!isWithinNotificationWindow(now, s.startHour)) {
+      await rescheduleIntoWindow(s, now);
+      return;
+    }
 
     // 拉取所有书签 (这里我们没有 bookmarks 缓存, 用 storage 兜底)
     const cached = await chrome.storage.local.get(['review_cache']);
     const bookmarks = cached.review_cache || [];
     if (bookmarks.length === 0) return;
 
-    const inactive = findInactive(bookmarks, s.inactiveDays, s.maxNotifications);
-    await notify(inactive);
+    // 传全量, 让 notify 里的 "还有 N 个" 统计成立
+    const inactive = findInactive(bookmarks, s.inactiveDays, Number.MAX_SAFE_INTEGER);
+    await notify(inactive, s.maxNotifications);
     await setSettings({ lastNotifiedAt: new Date().toISOString() });
   }
 
@@ -144,6 +182,9 @@
     getSettings,
     setSettings,
     schedule,
+    isWithinNotificationWindow,
+    nextWindowTime,
+    rescheduleIntoWindow,
     findInactive,
     findUncategorizedLong,
     sampleOldest,
