@@ -3,6 +3,26 @@
 All notable changes to Bookmark Matrix are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.1] - 2026-12-15
+
+### Fixed — 分类准确度
+
+重写 `src/classifier.js` 的打分引擎（多信号打分 + 词边界 + 域名路径规则）：
+
+- **拉丁关键词无词边界** — `ui` 命中 `build`、`ide` 命中 `video`/`guide`、`mod` 命中 `model`/`module`、`paper` 命中 `newspaper`、`book` 命中 `booking` 等大量误判。现在拉丁关键词必须落在词边界上，中文关键词保持子串匹配。
+- **根域匹配压过具体 host** — `music.youtube.com` 被 `youtube.com` 的根域规则判成「视频」。现在改为按信号打分：host 精确(95) > 根域(90)，host 命中优先。
+- **带路径的域名规则是死数据** — `amazon.com/kindle`、`openai.com/research`、`bing.com/maps`、`kaggle.com/learn`、`apple.com/shop` 等此前永远不会命中（只拿 host 比对）。现在按 host + 路径前缀匹配（权重 100，最高）。
+- **门户根域误判成邮箱** — `163.com`、`qq.com`、`126.com`、`live.com`、`naver.com` 从邮箱域名表移除，只保留真实邮箱 host；搜索引擎（google/baidu/bing/duckduckgo/sogou/so）归入「工具」。
+- **ccTLD 根域启发式** — 换成常见的二级公共后缀表（com.cn / co.uk / com.hk 等）。
+- **新增 URL 路径模式** — `/watch`、`/video`、`/cart`、`/checkout`、`/tutorial`、`/course`、`/book`、`/news`、`/maps` 等路径前缀信号。
+- **信号优先级** — 覆盖 > 域名+路径(100) > host 精确(95) > 根域(90) > 路径模式(40) > URL 关键词(20) > 标题关键词(15) > fallback。
+
+### Added
+- `tools/test_classifier_regression.js` — 17 条回归测试，锁定上述误判。
+
+### Changed
+- Total tests: 228 → 245
+
 ## [1.4.0] - 2026-08-05
 
 ### Added

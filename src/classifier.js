@@ -1,12 +1,14 @@
-// classifier.js — 离线自动分类引擎
-// 策略: 用户覆盖 > 精确域名 > 域名子串 > URL关键词 > 标题关键词 > 其他
+// classifier.js — 离线自动分类引擎 (v2: 多信号打分)
+// 信号权重(高→低): 用户覆盖 > 域名+路径规则 > host精确 > 根域(eTLD+1) > URL路径模式 > URL关键词 > 标题关键词
+// 关键词匹配: 拉丁词必须落在词边界 (避免 ui⊂build / ide⊂video / mod⊂model 之类误判), 中文关键词用子串
 // 完全离线，无外部依赖
 
 (function (global) {
   'use strict';
 
   // ===== 分类规则 =====
-  // domains: 精确匹配（含子域）| keywords: 标题/URL 包含任一即命中
+  // domains: 精确域名(含子域) | 形如 'amazon.com/kindle' 表示 host+路径 | keywords: 标题/URL 关键词
+  // paths: 以 '/' 开头的 URL 路径前缀模式
   const CATEGORIES = {
     ai: {
       name: 'AI', emoji: '🤖', color: '#7C3AED',
@@ -25,7 +27,7 @@
         'chroma.ai', 'qdrant.tech', 'milvus.io', 'arize.com', 'comet.com',
         'weights.gg', 'civitai.com', 'lexica.art', 'promptbase.com', 'flowgpt.com',
       ],
-      keywords: ['gpt-4', 'gpt-3', 'llm', '大模型', '提示词', 'prompt', 'llama', 'qwen', 'gemma', 'claude', 'gemini', '智能助手', 'ai 生成', 'aigc', 'embedding', '向量数据库']
+      keywords: ['gpt-4', 'gpt-4o', 'gpt-5', 'gpt-3', 'llm', '大模型', '提示词', 'prompt', 'llama', 'qwen', 'gemma', 'claude', 'gemini', '智能助手', 'ai 生成', 'aigc', 'embedding', '向量数据库']
     },
     dev: {
       name: '开发', emoji: '💻', color: '#06B6D4',
@@ -54,7 +56,8 @@
         'vscode.dev', 'code.visualstudio.com', 'jetbrains.com', 'sublimetext.com',
         'atom.io', 'neovim.io', 'vim.org', 'emacswiki.org',
       ],
-      keywords: ['代码', '编程', '开发', 'sdk', '前端', '后端', '算法', '数据结构', '面试', 'leetcode', '源码', 'repository', 'api 文档', 'framework', 'library', 'ide', 'debug', 'devops', 'ci/cd']
+      keywords: ['代码', '编程', '开发', 'sdk', '前端', '后端', '算法', '数据结构', '面试', 'leetcode', '源码', 'repository', 'api 文档', 'framework', 'library', 'ide', 'debug', 'devops', 'ci/cd'],
+      paths: ['/api']
     },
     learning: {
       name: '学习', emoji: '📚', color: '#10B981',
@@ -70,7 +73,8 @@
         'scihub', 'cnki.net', 'wanfangdata.com.cn', 'cqvip.com',
         'wikipedia.org', 'wiki.org', 'baike.baidu.com', 'hudong.com',
       ],
-      keywords: ['教程', '文档', '学习', 'tutorial', 'course', 'lesson', 'guide', '入门', '基础', '进阶', '手册', 'docs', 'wiki', '百科', '知识', '课程', 'paper', 'thesis', '研究', '学术']
+      keywords: ['教程', '文档', '学习', 'tutorial', 'course', 'lesson', 'guide', '入门', '基础', '进阶', '手册', 'docs', 'wiki', '百科', '知识', '课程', 'paper', 'thesis', '研究', '学术'],
+      paths: ['/tutorial', '/tutorials', '/course', '/courses', '/lesson', '/lessons', '/learn']
     },
     video: {
       name: '视频', emoji: '🎬', color: '#EF4444',
@@ -82,7 +86,8 @@
         'primevideo.com', 'paramountplus.com', 'crunchyroll.com', 'tv.cctv.com',
         'm.youtube.com', 'rumble.com', 'odysee.com', 'peertube.org',
       ],
-      keywords: ['视频', 'movie', '剧', '动画', 'anime', '综艺', 'tv show', '电影', '短剧', '短片', 'clip', '剧集']
+      keywords: ['视频', 'movie', '剧', '动画', 'anime', '综艺', 'tv show', '电影', '短剧', '短片', 'clip', '剧集'],
+      paths: ['/watch', '/video', '/videos', '/shorts', '/play']
     },
     music: {
       name: '音乐', emoji: '🎵', color: '#F59E0B',
@@ -93,7 +98,8 @@
         'mixcloud.com', 'genius.com', 'gaana.com', 'music.youtube.com',
         'yinyue.qq.com', 'ximalaya.cn', 'lizhi.fm', 'qingting.fm',
       ],
-      keywords: ['音乐', '歌曲', '专辑', '歌单', 'mv', 'music', 'song', 'album', 'playlist', 'podcast', '广播', '电台', '有声书', '主播']
+      keywords: ['音乐', '歌曲', '专辑', '歌单', 'mv', 'music', 'song', 'album', 'playlist', 'podcast', '广播', '电台', '有声书', '主播'],
+      paths: ['/song', '/songs', '/album', '/albums', '/playlist']
     },
     shopping: {
       name: '购物', emoji: '🛒', color: '#FB923C',
@@ -106,7 +112,8 @@
         'apple.com/shop', 'mi.com', 'huawei.com', 'vip.com', 'kaola.com',
         'yamibuy.com', 'tmall.hk', 'sasa.com',
       ],
-      keywords: ['购物', '商城', '店铺', '商品', '订单', '购物车', 'shop', 'store', 'mall', 'buy', 'sale', '折扣', '优惠券', 'deal', 'price', '拼单', '秒杀']
+      keywords: ['购物', '商城', '店铺', '商品', '订单', '购物车', 'shop', 'store', 'mall', 'buy', 'sale', '折扣', '优惠券', 'deal', 'price', '拼单', '秒杀'],
+      paths: ['/cart', '/checkout', '/product', '/products', '/item', '/goods', '/shop']
     },
     social: {
       name: '社交', emoji: '💬', color: '#3B82F6',
@@ -136,7 +143,8 @@
         'arstechnica.com', 'techcrunch.com', 'engadget.com', 'cnet.com',
         'rfi.fr', 'dw.com', 'voachinese.com', 'bbcchinese.com',
       ],
-      keywords: ['新闻', '资讯', '报道', 'news', 'headline', 'journal', 'press', '媒体', 'rss', '订阅']
+      keywords: ['新闻', '资讯', '报道', 'news', 'headline', 'journal', 'press', '媒体', 'rss', '订阅'],
+      paths: ['/news']
     },
     game: {
       name: '游戏', emoji: '🎮', color: '#A855F7',
@@ -170,10 +178,10 @@
       name: '邮箱', emoji: '📧', color: '#DC2626',
       domains: [
         'mail.google.com', 'gmail.com', 'outlook.live.com', 'outlook.com',
-        'hotmail.com', 'live.com', 'mail.qq.com', 'mail.163.com', 'mail.126.com',
+        'hotmail.com', 'mail.qq.com', 'mail.163.com', 'mail.126.com',
         'mail.sina.com', 'mail.yahoo.com', 'mail.ru', 'mail.aol.com',
         'mail.proton.me', 'proton.me', 'tutanota.com', 'zoho.com', 'fastmail.com',
-        'yandex.com/mail', 'naver.com', 'qq.com', '126.com', '163.com',
+        'yandex.com/mail', 'naver.com/mail',
       ],
       keywords: ['邮箱', 'mail', 'email', 'inbox', '收件箱', '邮件']
     },
@@ -206,7 +214,7 @@
         'icons8.com', 'undraw.co', 'blush.design', 'coolors.co', 'colorhunt.co',
         'khroma.co', 'color.adobe.com', 'htmlcolorcodes.com', 'pexels.com',
         'unsplash.com', 'pixabay.com', 'stocksnap.io', 'thenounproject.com',
-        'lottiefiles.com', 'rive.app', 'framer.com', 'sketch.com',
+        'lottiefiles.com', 'rive.app', 'framer.com',
         'mobbin.com', 'screenshots.pro', 'lapa.ninja', 'saaslandingpage.com',
         'reallygoodemails.com', 'goodemailcopy.com', 'mailchimp.com',
       ],
@@ -222,7 +230,8 @@
         'map.kakao.com', 'maps.yandex.com', '2gis.com', 'map.sogou.com',
         'map.bar.com', 'citymapper.com', 'moovit.com', 'uber.com',
       ],
-      keywords: ['地图', '导航', '路线', 'map', 'maps', 'navigation', 'route', '坐标', 'gis', '路况', '打车']
+      keywords: ['地图', '导航', '路线', 'map', 'maps', 'navigation', 'route', '坐标', 'gis', '路况', '打车'],
+      paths: ['/maps', '/directions']
     },
     reading: {
       name: '阅读', emoji: '📖', color: '#8B5CF6',
@@ -237,7 +246,8 @@
         'goodreads.com', 'douban.com', 'weread.qq.com', 'kindle.cn',
         'amazon.com/kindle', 'h5.read.qq.com', 'reader.yourdou.com',
       ],
-      keywords: ['小说', '阅读', '书籍', '电子书', '连载', '章节', 'novel', 'ebook', 'book', 'reading', 'chapter', '轻小说', '网文']
+      keywords: ['小说', '阅读', '书籍', '电子书', '连载', '章节', 'novel', 'ebook', 'book', 'reading', 'chapter', '轻小说', '网文'],
+      paths: ['/book', '/books', '/chapter', '/chapters', '/novel']
     },
     tools: {
       name: '工具', emoji: '🛠️', color: '#0891B2',
@@ -260,6 +270,7 @@
         'unitconverters.net', 'timeanddate.com', 'calendar.google.com',
         'outlook.live.com/calendar', 'raycast.com', 'alfredapp.com',
         'it-tools.tech', 'devutils.com', 'crxjs.com',
+        'google.com', 'baidu.com', 'bing.com', 'duckduckgo.com', 'sogou.com', 'so.com',
       ],
       keywords: ['工具', '转换', '压缩', '加密', '解码', 'tool', 'convert', 'compress', 'encode', 'decode', 'utility', '计算', '查询', '在线', '生成器', 'generator', 'ocr', '翻译']
     },
@@ -274,6 +285,8 @@
     }
   };
 
+  // ===== 匹配工具 =====
+
   // 提取 host (e.g. "https://www.github.com/foo" -> "www.github.com")
   function extractHost(url) {
     try {
@@ -284,30 +297,103 @@
     }
   }
 
-  // 提取根域 (e.g. "www.github.com" -> "github.com")
+  // 提取 pathname (e.g. "https://a.com/Video/x" -> "/video/x")
+  function extractPath(url) {
+    try {
+      return new URL(url).pathname.toLowerCase();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // 常见 ccTLD 二级公共后缀 (com.cn / co.uk ...)，用于正确取 eTLD+1
+  const SECOND_LEVEL_SUFFIXES = new Set([
+    'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'mil.cn',
+    'com.hk', 'com.tw', 'com.mo', 'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk',
+    'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp', 'co.kr', 'or.kr', 'ne.kr',
+    'com.au', 'net.au', 'org.au', 'com.br', 'com.sg', 'com.my', 'com.tr', 'com.mx',
+    'com.ar', 'com.ph', 'com.vn', 'co.th', 'co.id', 'co.in', 'com.pk', 'com.ua',
+    'com.eg', 'com.sa', 'com.qa', 'com.pe', 'com.co', 'com.ve', 'com.ng', 'com.gh',
+    'com.ke', 'com.za', 'com.bd', 'com.np', 'com.lk', 'com.mm', 'com.kh',
+    'co.nz', 'co.za', 'co.il'
+  ]);
+
+  // 提取根域 (eTLD+1): "www.github.com" -> "github.com"; "www.bbc.co.uk" -> "bbc.co.uk"
   function extractRootDomain(host) {
     if (!host) return '';
     const parts = host.split('.');
     if (parts.length <= 2) return host;
-    // 简单启发式: 末尾两段是根域，除非最后是 ccTLD/2段 TLD
-    const last = parts[parts.length - 1];
-    const secondLast = parts[parts.length - 2];
-    const ccTLDs = ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'mil', 'int'];
-    if (ccTLDs.includes(secondLast) && parts.length >= 3) {
+    const last2 = parts.slice(-2).join('.');
+    if (SECOND_LEVEL_SUFFIXES.has(last2) && parts.length >= 3) {
       return parts.slice(-3).join('.');
     }
-    return parts.slice(-2).join('.');
+    return last2;
+  }
+
+  function stripWww(host) {
+    return host && host.startsWith('www.') ? host.slice(4) : host;
+  }
+
+  // 关键词匹配:
+  //  - 含中文的关键词 (无词边界概念) → 子串匹配
+  //  - 纯拉丁关键词 → 必须落在词边界上
+  //    (避免 'ui' 命中 'build'、'ide' 命中 'video'、'mod' 命中 'model' 之类误判)
+  function isWordChar(ch) {
+    return !!ch && /[a-z0-9]/.test(ch);
+  }
+
+  function hasKeyword(haystack, kw) {
+    if (!haystack || !kw) return false;
+    const h = String(haystack).toLowerCase();
+    const k = String(kw).toLowerCase();
+    if (/[^\x00-\x7f]/.test(k)) return h.indexOf(k) !== -1;
+    let from = 0;
+    while (from <= h.length) {
+      const i = h.indexOf(k, from);
+      if (i === -1) return false;
+      const before = i === 0 ? '' : h[i - 1];
+      const after = h[i + k.length] || '';
+      if (!isWordChar(before) && !isWordChar(after)) return true;
+      from = i + 1;
+    }
+    return false;
+  }
+
+  // 路径模式: 以 '/' 开头的前缀 (pathname === '/video' 或 '/video/...')
+  function pathMatches(pathname, pattern) {
+    if (!pathname || !pattern) return false;
+    if (pathname === pattern) return true;
+    return pathname.indexOf(pattern + '/') === 0;
+  }
+
+  // 打分信号权重
+  const SCORE = {
+    DOMAIN_PATH: 100,   // host + 路径 规则 (如 amazon.com/kindle)
+    DOMAIN: 95,         // host 精确
+    ROOT_DOMAIN: 90,    // eTLD+1
+    PATH: 40,           // URL 路径模式
+    URL_KEYWORD: 20,    // URL 关键词 (词边界)
+    TITLE_KEYWORD: 15   // 标题关键词 (词边界)
+  };
+
+  function scoreToConfidence(s) {
+    if (s >= 95) return 0.95;
+    if (s >= 90) return 0.9;
+    if (s >= 40) return 0.75;
+    if (s >= 20) return 0.7;
+    if (s >= 15) return 0.6;
+    return 0.5;
   }
 
   // 分类入口
   // bookmark: { id, title, url, dateAdded }
   // overrides: { [bookmarkId]: categoryKey } — 用户手动覆盖
-  // 返回 { category: 'dev', confidence: 0.95, source: 'domain' | 'override' | 'url' | 'title' | 'fallback' }
+  // 返回 { category, confidence, source: 'override'|'domain-path'|'domain'|'root-domain'|'path'|'url'|'title'|'fallback' }
   function classify(bookmark, overrides) {
     overrides = overrides || {};
     const id = bookmark.id;
 
-    // 1. 用户覆盖
+    // 1. 用户覆盖 (最高优先级)
     if (overrides[id]) {
       const key = overrides[id];
       if (CATEGORIES[key]) {
@@ -315,55 +401,77 @@
       }
     }
 
-    const host = extractHost(bookmark.url || '');
+    const url = bookmark.url || '';
+    const host = extractHost(url);
+    const hostNoWww = stripWww(host);
     const rootDomain = extractRootDomain(host);
-    const urlLower = (bookmark.url || '').toLowerCase();
+    const pathname = extractPath(url);
+    const urlLower = url.toLowerCase();
     const titleLower = (bookmark.title || '').toLowerCase();
 
-    // 2. 精确域名匹配 (含子域)
-    // 按 rootDomain 匹配，因为 CATEGORIES 中大多是无 www. 的根域
-    if (rootDomain) {
-      for (const key of Object.keys(CATEGORIES)) {
-        if (key === 'other') continue;
-        const cat = CATEGORIES[key];
-        if (cat.domains && cat.domains.includes(rootDomain)) {
-          return { category: key, confidence: 0.95, source: 'domain' };
-        }
-        // 也尝试 host 全名
-        if (cat.domains && cat.domains.includes(host)) {
-          return { category: key, confidence: 0.95, source: 'domain' };
-        }
+    const scores = {};
+    const sources = {};
+
+    function add(catKey, score, source) {
+      if (!(catKey in scores) || score > scores[catKey]) {
+        scores[catKey] = score;
+        sources[catKey] = source;
       }
     }
 
-    // 3. URL 关键词
     for (const key of Object.keys(CATEGORIES)) {
       if (key === 'other') continue;
       const cat = CATEGORIES[key];
-      if (cat.keywords) {
-        for (const kw of cat.keywords) {
-          if (urlLower.includes(kw.toLowerCase())) {
-            return { category: key, confidence: 0.7, source: 'url' };
+
+      // 2. 域名规则
+      for (const d of (cat.domains || [])) {
+        const dl = String(d).toLowerCase();
+        const slash = dl.indexOf('/');
+        if (slash === -1) {
+          if (dl === host || dl === hostNoWww) add(key, SCORE.DOMAIN, 'domain');
+          else if (rootDomain && dl === rootDomain) add(key, SCORE.ROOT_DOMAIN, 'root-domain');
+        } else {
+          const dHost = dl.slice(0, slash);
+          const dPath = dl.slice(slash);
+          const hostOk = host === dHost || hostNoWww === dHost || host.endsWith('.' + dHost);
+          if (hostOk && pathMatches(pathname, dPath)) {
+            add(key, SCORE.DOMAIN_PATH, 'domain-path');
           }
         }
       }
-    }
 
-    // 4. 标题关键词
-    for (const key of Object.keys(CATEGORIES)) {
-      if (key === 'other') continue;
-      const cat = CATEGORIES[key];
-      if (cat.keywords) {
-        for (const kw of cat.keywords) {
-          if (titleLower.includes(kw.toLowerCase())) {
-            return { category: key, confidence: 0.6, source: 'title' };
-          }
-        }
+      // 3. URL 路径模式
+      for (const p of (cat.paths || [])) {
+        if (pathMatches(pathname, String(p).toLowerCase())) add(key, SCORE.PATH, 'path');
+      }
+
+      // 4. URL 关键词
+      for (const kw of (cat.keywords || [])) {
+        if (hasKeyword(urlLower, kw)) add(key, SCORE.URL_KEYWORD, 'url');
+      }
+
+      // 5. 标题关键词
+      for (const kw of (cat.keywords || [])) {
+        if (hasKeyword(titleLower, kw)) add(key, SCORE.TITLE_KEYWORD, 'title');
       }
     }
 
-    // 5. fallback
-    return { category: 'other', confidence: 0.0, source: 'fallback' };
+    // 取最高分 (同分时按 CATEGORIES 定义顺序 → 先定义的胜出)
+    let bestCat = 'other';
+    let bestScore = 0;
+    let bestSource = 'fallback';
+    for (const key of Object.keys(scores)) {
+      if (scores[key] > bestScore) {
+        bestScore = scores[key];
+        bestCat = key;
+        bestSource = sources[key];
+      }
+    }
+
+    if (bestScore === 0) {
+      return { category: 'other', confidence: 0.0, source: 'fallback' };
+    }
+    return { category: bestCat, confidence: scoreToConfidence(bestScore), source: bestSource };
   }
 
   // 批量分类 — 返回扁平结构: [{ ...bookmark, category, confidence, source }]
@@ -384,6 +492,8 @@
     classifyAll,
     CATEGORIES,
     extractHost,
-    extractRootDomain
+    extractPath,
+    extractRootDomain,
+    hasKeyword
   };
 })(typeof window !== 'undefined' ? window : this);

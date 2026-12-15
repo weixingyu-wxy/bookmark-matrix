@@ -1,12 +1,12 @@
-# Bookmark Matrix — 书签矩阵 v1.4.0
+# Bookmark Matrix — 书签矩阵 v1.4.1
 
 > 把 Edge 收藏夹自动整理成扁平现代化的分类矩阵，离线运行，秒级检索。
 
 ![Author](https://img.shields.io/badge/Author-Xingyu%20Wei-blue)
-![Version](https://img.shields.io/badge/Version-1.4.0-green)
+![Version](https://img.shields.io/badge/Version-1.4.1-green)
 ![Offline](https://img.shields.io/badge/Offline-100%25-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-orange)
-![Tests](https://img.shields.io/badge/Tests-228%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-245%20passed-brightgreen)
 
 ## ✨ 核心特性
 
@@ -16,7 +16,17 @@
 - ⚡ **秒级检索** — 输入即过滤，关键词高亮
 - ⌨️ **Quick Switcher** (v1.4.0 新增) — `Ctrl+Shift+B` 任意位置秒开搜任何书签
 
-## 🆕 v1.4.0 新增 (本次升级)
+## 🆕 v1.4.1 (分类准确度修复)
+
+| 修复 | 描述 | 文件 |
+|------|------|------|
+| 🔤 **关键词词边界** | `ui`⊂build、`ide`⊂video、`mod`⊂model 等子串误判全部修掉；拉丁关键词必须整词匹配，中文保持子串 | `src/classifier.js` |
+| 🎯 **多信号打分** | 覆盖 > 域名+路径(100) > host 精确(95) > 根域(90) > 路径(40) > URL 词(20) > 标题词(15) | `src/classifier.js` |
+| 🧭 **host 优先于根域** | `music.youtube.com` 不再被 `youtube.com` 抢走判成「视频」 | `src/classifier.js` |
+| 📁 **域名+路径规则生效** | `amazon.com/kindle`、`openai.com/research`、`bing.com/maps` 等此前是死数据 | `src/classifier.js` |
+| 🧪 **17 条回归测试** | 锁定上述误判，总数 228 → 245 | `tools/test_classifier_regression.js` |
+
+## 🆕 v1.4.0 新增 (上一个版本)
 
 | 功能 | 描述 | 文件 |
 |------|------|------|
@@ -40,8 +50,8 @@
 
 ```
 edge-bookmark-matrix/
-├── src/                          # Edge 扩展 (manifest v3, v1.4.0)
-│   ├── manifest.json             v1.4.0
+├── src/                          # Edge 扩展 (manifest v3, v1.4.1)
+│   ├── manifest.json             v1.4.1
 │   ├── popup.html/css/js         弹窗 (800x600)
 │   ├── newtab.html/css/js        全屏矩阵页
 │   ├── quickswitcher.html/css/js Quick Switcher (Ctrl+Shift+B)
@@ -100,7 +110,8 @@ edge-bookmark-matrix/
 | `test_health_board_notify.js` | 55 | ✅ 100% |
 | `test_themes_favicon.js` | 35 | ✅ 100% |
 | `test_quickswitcher.js` | 17 | ✅ 100% |
-| **合计** | **228** | **100%** |
+| `test_classifier_regression.js` | 17 | ✅ 100% |
+| **合计** | **245** | **100%** |
 
 ## ⌨️ Quick Switcher 使用
 
@@ -136,7 +147,7 @@ edge-bookmark-matrix/
 1. `edge://extensions/` → 开启开发人员模式
 2. 拖入 `src/` 文件夹
 3. 工具栏点击 **▦** 图标
-4. 升级 v1.3.0 → v1.4.0: 重新加载即可，配置自动保留
+4. 升级到 v1.4.1: 重新加载即可，配置自动保留
 5. 按 `Ctrl+Shift+B` 体验 Quick Switcher
 
 ### 方式 B：PWA 独立部署
