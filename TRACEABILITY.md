@@ -31,7 +31,7 @@ Maintained by: Xingyu Wei (single-author)
 | **Trigger** | 用户反馈「分类不准确」；真实场景 28 例审计 17 例误判 |
 | **Git commit** | `183ee89` |
 | **Git tag** | `v1.4.1` (annotated, pushed → 183ee89) |
-| **GitHub release** | pending (needs `gh auth login`) |
+| **GitHub release** | https://github.com/weixingyu-wxy/bookmark-matrix/releases/tag/v1.4.1 (published 2026-12-15, notes = CHANGELOG v1.4.1) |
 | **Source ZIP** | `edge-bookmark-matrix-v1.4.1-src.zip` |
 | **ZIP path** | `D:\AI_Agents\deliverables\edge-bookmark-matrix-v1.4.1-src.zip` |
 | **ZIP size** | 71,167 bytes |
